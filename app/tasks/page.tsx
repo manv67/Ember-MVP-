@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Hourglass,
   ListChecks,
@@ -11,6 +12,7 @@ import {
   Sparkles,
   Timer,
   Trash2,
+  UserRound,
   X,
 } from "lucide-react";
 import Link from "next/link";
@@ -33,7 +35,8 @@ import {
   SectionTitle,
   Sheet,
 } from "@/components/ui";
-import { Segmented, TextInput } from "@/components/forms";
+import { TextInput } from "@/components/forms";
+import { LIMITS, cleanText, validateTaskName } from "@/lib/validate";
 import type { Child, Task } from "@/lib/types";
 
 type View = "parent" | "child";
@@ -58,6 +61,11 @@ export default function TasksPage() {
   const [childId, setChildId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  // the approval that just happened — its row stays visible a moment so the
+  // confirmation lands where the tap happened, instead of vanishing silently
+  const [justApproved, setJustApproved] = useState<Task | null>(null);
+  // task ids marked done in this session, so each confirms itself in place
+  const [sent, setSent] = useState<string[]>([]);
 
   const today = dayKey();
   const activeChild = children.find((c) => c.id === childId) ?? children[0] ?? null;
@@ -84,9 +92,9 @@ export default function TasksPage() {
   return (
     <div className="space-y-6">
       <header className="animate-rise">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="text-[1.7rem] font-semibold tracking-[-0.025em] text-navy">
+        <div className="flex items-end justify-between gap-4">
+          <div className="min-w-0">
+            <h1 className="whitespace-nowrap text-[1.7rem] font-semibold tracking-[-0.025em] text-navy">
               Tasks &amp; rewards
             </h1>
             <p className="mt-1 text-[0.88rem] text-navy-muted">Motivation, not restriction.</p>
@@ -99,16 +107,41 @@ export default function TasksPage() {
           )}
         </div>
 
-        <div className="mt-5 max-w-sm">
-          <Segmented<View>
-            label="Choose view"
-            value={view}
-            onChange={setView}
-            options={[
-              { value: "parent", label: "Parent view" },
-              { value: "child", label: "Child view" },
-            ]}
-          />
+        {/* Viewing as — two clear choices, the live one in gold */}
+        <div className="mt-5">
+          <div
+            role="radiogroup"
+            aria-label="Viewing as"
+            className="inline-flex w-full max-w-md items-center gap-1.5 rounded-full border border-line bg-cream-deep/70 p-1.5"
+          >
+            <span className="hidden pl-3 pr-1 text-[0.72rem] font-semibold uppercase tracking-[0.1em] text-navy-muted sm:block">
+              Viewing as
+            </span>
+            {(["parent", "child"] as View[]).map((option) => {
+              const active = view === option;
+              return (
+                <button
+                  key={option}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => setView(option)}
+                  className={`flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-3 text-[0.82rem] font-semibold transition-all duration-200 ${
+                    active
+                      ? "bg-gold text-navy shadow-[0_2px_10px_-3px_rgba(212,160,86,0.9)]"
+                      : "text-navy-muted hover:text-navy"
+                  }`}
+                >
+                  {option === "parent" ? (
+                    <UserRound size={14} strokeWidth={2.4} />
+                  ) : (
+                    <Sparkles size={14} strokeWidth={2.4} />
+                  )}
+                  {option === "parent" ? "Parent" : "Child"}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </header>
 
@@ -120,9 +153,12 @@ export default function TasksPage() {
           earned={totals.earned}
           pending={totals.pending}
           doneToday={totals.doneToday}
-          onApprove={(id, label) => {
+          onApprove={(id, minutes) => {
+            const task = tasks.find((t) => t.id === id) ?? null;
             approveTask(id);
-            showToast(`Approved — ${label}`);
+            setJustApproved(task);
+            window.setTimeout(() => setJustApproved(null), 2800);
+            showToast(`Approved — +${formatMinutes(minutes)}`);
           }}
           onDeny={(id) => {
             denyTask(id);
@@ -138,6 +174,7 @@ export default function TasksPage() {
             showToast("Task removed");
           }}
           confirmDelete={confirmDelete}
+          approvedNote={justApproved}
           onCreate={() => setCreating(true)}
         />
       ) : (
@@ -150,8 +187,14 @@ export default function TasksPage() {
           usage={activeChild ? usage[activeChild.id] ?? 0 : 0}
           rule={rules.find((r) => r.childId === activeChild?.id)}
           pendingCount={totals.pending.filter((t) => t.childId === activeChild?.id).length}
+          sent={sent}
           onMarkDone={(task) => {
             markDone(task.id, task.childId);
+            setSent((prev) => (prev.includes(task.id) ? prev : [...prev, task.id]));
+            window.setTimeout(
+              () => setSent((prev) => prev.filter((id) => id !== task.id)),
+              3200
+            );
             showToast("Sent to your parent ✓");
           }}
         />
@@ -188,6 +231,7 @@ function ParentView({
   onDeny,
   onDelete,
   confirmDelete,
+  approvedNote,
   onCreate,
 }: {
   children: Child[];
@@ -196,10 +240,12 @@ function ParentView({
   earned: number;
   pending: Task[];
   doneToday: Task[];
-  onApprove: (id: string, label: string) => void;
+  onApprove: (id: string, minutes: number) => void;
   onDeny: (id: string) => void;
   onDelete: (id: string) => void;
   confirmDelete: string | null;
+  /** the task approved a moment ago, held on screen with its confirmation */
+  approvedNote: Task | null;
   onCreate: () => void;
 }) {
   const byChild = (id: string) => children.find((c) => c.id === id);
@@ -214,16 +260,42 @@ function ParentView({
           Pending approvals
         </SectionTitle>
 
+        {/* the just-approved task, held in place with its confirmation */}
+        {approvedNote && (
+          <Card className="mb-2.5 border-gold/40 bg-gold-soft/40 p-4">
+            <div className="flex items-center gap-3">
+              <Avatar
+                name={byChild(approvedNote.childId)?.name ?? "?"}
+                tone={byChild(approvedNote.childId)?.tone ?? "sky"}
+                size="md"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-[0.92rem] font-semibold text-navy">
+                  {approvedNote.title}
+                </p>
+                <p className="mt-0.5 flex items-center gap-1.5 text-[0.78rem] font-semibold text-gold-deep">
+                  <Check size={13} strokeWidth={3} />
+                  +{formatMinutes(approvedNote.reward)} added to screen time
+                </p>
+              </div>
+            </div>
+          </Card>
+        )}
+
         {pending.length === 0 ? (
+          approvedNote ? null : (
           <Card className="px-5 py-8 text-center">
-            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-moss-soft text-moss">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-sky-soft text-sky">
               <CheckCircle2 size={21} />
             </div>
-            <p className="text-[0.9rem] font-semibold text-navy">Nothing to approve</p>
+            <p className="text-[0.9rem] font-semibold text-navy">
+              All caught up — nothing waiting
+            </p>
             <p className="mx-auto mt-1 max-w-[17rem] text-[0.8rem] leading-relaxed text-navy-muted">
               When a child marks a task done, it lands here for a one-tap approval.
             </p>
           </Card>
+          )
         ) : (
           <div className="space-y-2.5">
             {pending.map((task, i) => {
@@ -256,20 +328,21 @@ function ParentView({
                       <button
                         onClick={() => onDeny(task.id)}
                         aria-label={`Deny ${task.title}`}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-navy-muted transition-colors hover:border-rose/30 hover:bg-rose-soft hover:text-rose"
+                        className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-line bg-paper text-navy-muted transition-colors hover:border-line-strong hover:bg-cream-deep hover:text-navy"
                       >
                         <X size={16} strokeWidth={2.4} />
                       </button>
                       <button
-                        onClick={() => onApprove(task.id, `${child?.name ?? "Task"} +${task.reward}m`)}
+                        onClick={() => onApprove(task.id, task.reward)}
                         aria-label={`Approve ${task.title}`}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-navy px-4 text-[0.8rem] font-semibold text-white transition-colors hover:bg-navy-soft"
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-navy px-4 text-[0.8rem] font-semibold text-cream transition-colors hover:bg-navy-soft "
                       >
                         <Check size={15} strokeWidth={2.8} />
                         Approve
                       </button>
                     </div>
                   </div>
+
                 </Card>
               );
             })}
@@ -294,7 +367,7 @@ function ParentView({
               </p>
             </div>
             <div className="bg-gold-soft/40 px-5 py-4">
-              <p className="text-[0.72rem] font-semibold uppercase tracking-[0.1em] text-[#8A6121]">
+              <p className="text-[0.72rem] font-semibold uppercase tracking-[0.1em] text-gold-deep">
                 Time earned
               </p>
               <p className="mt-1.5 text-[1.35rem] font-semibold leading-none text-navy">
@@ -353,8 +426,8 @@ function ParentView({
           <Card>
             <EmptyState
               icon={<ListChecks size={26} strokeWidth={1.7} />}
-              title="No tasks yet"
-              body="Create a task, set a reward in minutes, and assign it to a child."
+              title="No tasks set. Create one below!"
+              body="Set a reward in minutes and assign it to a child — it takes seconds."
               action={
                 <Button variant="gold" onClick={onCreate}>
                   <Plus size={16} strokeWidth={2.4} />
@@ -369,7 +442,7 @@ function ParentView({
               const child = byChild(task.childId);
               const meta =
                 task.status === "done"
-                  ? { label: "Approved", tone: "moss" as const, Icon: CheckCircle2 }
+                  ? { label: "Approved", tone: "sky" as const, Icon: CheckCircle2 }
                   : task.status === "pending"
                   ? { label: "Waiting", tone: "gold" as const, Icon: Hourglass }
                   : { label: "To-do", tone: "muted" as const, Icon: Clock };
@@ -398,8 +471,8 @@ function ParentView({
                     }
                     className={`inline-flex h-8 items-center justify-center gap-1 rounded-full transition-all ${
                       confirmDelete === task.id
-                        ? "bg-rose-soft px-3 text-[0.72rem] font-semibold text-rose"
-                        : "w-8 text-navy/25 hover:bg-rose-soft hover:text-rose"
+                        ? "bg-navy px-3 text-[0.72rem] font-semibold text-cream"
+                        : "w-8 text-navy/25 hover:bg-cream-deep hover:text-navy"
                     }`}
                   >
                     {confirmDelete === task.id ? "Sure?" : <Trash2 size={15} />}
@@ -426,6 +499,7 @@ function ChildView({
   usage,
   rule,
   pendingCount,
+  sent,
   onMarkDone,
 }: {
   children: Child[];
@@ -436,6 +510,8 @@ function ChildView({
   usage: number;
   rule?: { weekendEnabled: boolean; weekendLimit: number };
   pendingCount: number;
+  /** task ids just marked done in this session */
+  sent: string[];
   onMarkDone: (task: Task) => void;
 }) {
   if (!activeChild) {
@@ -443,7 +519,7 @@ function ChildView({
       <Card className="animate-rise">
         <EmptyState
           icon={<ListChecks size={26} strokeWidth={1.7} />}
-          title="No children yet"
+          title="No profiles added"
           body="Add a child on the Children page to see their tasks and earned time."
           action={
             <Link href="/children">
@@ -475,12 +551,12 @@ function ChildView({
                 aria-pressed={active}
                 className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[0.8rem] font-semibold transition-colors ${
                   active
-                    ? "border-navy bg-navy text-white"
-                    : "border-line bg-paper text-navy-muted hover:border-[#D8CEBE] hover:text-navy"
+                    ? "border-gold bg-gold text-navy"
+                    : "border-line bg-paper text-navy-muted hover:border-line-strong hover:text-navy"
                 }`}
               >
                 <span
-                  className={`h-1.5 w-1.5 rounded-full ${active ? "bg-gold" : toneStyles[c.tone].dot}`}
+                  className={`h-1.5 w-1.5 rounded-full ${active ? "bg-navy" : toneStyles[c.tone].dot}`}
                 />
                 {c.name}
               </button>
@@ -491,15 +567,19 @@ function ChildView({
 
       {/* earned hero */}
       <Card
-        className="animate-rise relative overflow-hidden border-gold/40 bg-gradient-to-br from-[#FCF6EA] via-[#FBF3E2] to-[#F7E9D0] p-6"
+        className="animate-rise relative overflow-hidden border-gold/40 bg-gradient-to-br from-gold-soft/55 via-gold-soft/70 to-gold-soft p-6"
       >
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-gold/15 blur-2xl"
         />
         <div className="relative flex items-start justify-between gap-4">
-          <div>
-            <p className="text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-[#8A6121]">
+          <div className="min-w-0">
+            <h2 className="flex items-center gap-2 text-[1.15rem] font-bold leading-tight tracking-[-0.015em] text-navy">
+              <UserRound size={18} strokeWidth={2.4} className="shrink-0 text-gold-deep" />
+              <span className="truncate">{activeChild.name} — Tasks &amp; time</span>
+            </h2>
+            <p className="mt-2.5 text-[0.72rem] font-semibold uppercase tracking-[0.14em] text-gold-deep">
               Time earned
             </p>
             <p className="mt-2 flex items-baseline gap-2">
@@ -508,7 +588,7 @@ function ChildView({
                 {formatMinutes(earned)}
               </span>
             </p>
-            <p className="mt-2 text-[0.82rem] font-medium text-[#7A5620]">
+            <p className="mt-2 text-[0.82rem] font-medium text-gold-deep">
               {earned > 0
                 ? `Nice work, ${activeChild.name} — watch it grow.`
                 : `Complete a task to start earning, ${activeChild.name}.`}
@@ -517,8 +597,8 @@ function ChildView({
           <Avatar name={activeChild.name} tone={activeChild.tone} size="lg" />
         </div>
 
-        <div className="relative mt-5 rounded-xl bg-white/60 p-3 backdrop-blur-sm">
-          <div className="flex items-baseline justify-between text-[0.74rem] font-medium text-[#7A5620]">
+        <div className="relative mt-5 rounded-xl bg-cream/70 p-3 backdrop-blur-sm">
+          <div className="flex items-baseline justify-between text-[0.74rem] font-medium text-gold-deep">
             <span>{formatMinutes(usage)} used today</span>
             <span>{formatMinutes(left)} left</span>
           </div>
@@ -535,7 +615,7 @@ function ChildView({
       </Card>
 
       {pendingCount > 0 && (
-        <div className="animate-rise flex items-center gap-2.5 rounded-xl bg-gold-soft/70 px-4 py-3 text-[0.82rem] font-medium text-[#7A5620]">
+        <div className="animate-rise flex items-center gap-2.5 rounded-xl bg-gold-soft/70 px-4 py-3 text-[0.82rem] font-medium text-gold-deep">
           <Hourglass size={15} className="shrink-0" />
           {pendingCount} {pendingCount === 1 ? "task is" : "tasks are"} waiting for a parent.
         </div>
@@ -545,7 +625,8 @@ function ChildView({
         title="To do"
         tasks={groups.todo}
         child={activeChild}
-        empty="All done for today — enjoy the peace."
+        empty="Nothing to do right now — new tasks will appear here."
+        sent={sent}
         onMarkDone={onMarkDone}
       />
       <TaskGroup
@@ -554,13 +635,15 @@ function ChildView({
         child={activeChild}
         empty="Nothing waiting right now."
         pending
+        sent={sent}
         onMarkDone={onMarkDone}
       />
       <TaskGroup
         title="Completed"
         tasks={groups.done}
         child={activeChild}
-        empty="Approved tasks will show up here."
+        empty="Tasks will show up here once a parent approves them."
+        sent={sent}
         onMarkDone={onMarkDone}
       />
     </div>
@@ -573,6 +656,7 @@ function TaskGroup({
   child,
   empty,
   pending = false,
+  sent,
   onMarkDone,
 }: {
   title: string;
@@ -580,6 +664,8 @@ function TaskGroup({
   child: Child;
   empty: string;
   pending?: boolean;
+  /** tasks that were just marked done — they confirm themselves in place */
+  sent: string[];
   onMarkDone: (task: Task) => void;
 }) {
   return (
@@ -606,13 +692,13 @@ function TaskGroup({
                 key={task.id}
                 className={`flex items-center gap-3 rounded-[1.15rem] border p-3.5 ${
                   task.status === "denied"
-                    ? "border-rose/25 bg-rose-soft/40"
+                    ? "border-line-strong bg-cream-deep/70"
                     : "border-gold/35 bg-gold-soft/50"
                 }`}
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-                    task.status === "denied" ? "bg-rose-soft text-rose" : "bg-gold/20 text-gold-deep"
+                    task.status === "denied" ? "bg-cream-deep text-navy" : "bg-gold-soft text-gold-deep"
                   }`}
                 >
                   {task.status === "denied" ? (
@@ -625,7 +711,7 @@ function TaskGroup({
                   <p className="truncate text-[0.88rem] font-semibold text-navy">{task.title}</p>
                   <p
                     className={`mt-0.5 text-[0.74rem] font-medium ${
-                      task.status === "denied" ? "text-rose" : "text-[#8A6121]"
+                      task.status === "denied" ? "text-navy" : "text-gold-deep"
                     }`}
                   >
                     {task.status === "denied"
@@ -633,7 +719,7 @@ function TaskGroup({
                       : "Waiting for parent approval"}
                   </p>
                 </div>
-                <Pill tone={task.status === "denied" ? "rose" : "gold"}>
+                <Pill tone={task.status === "denied" ? "navy" : "gold"}>
                   <Timer size={11} />
                   +{formatMinutes(task.reward)}
                 </Pill>
@@ -642,19 +728,21 @@ function TaskGroup({
               <button
                 key={task.id}
                 type="button"
-                disabled={task.status !== "todo"}
+                disabled={task.status !== "todo" || sent.includes(task.id)}
                 onClick={() => onMarkDone(task)}
                 className={`group flex w-full items-center gap-3 rounded-[1.15rem] border border-line bg-paper p-3.5 text-left shadow-soft transition-all duration-200 ${
-                  task.status === "todo"
-                    ? "hover:-translate-y-0.5 hover:border-moss/40 hover:shadow-lift active:translate-y-0"
+                  task.status === "todo" && !sent.includes(task.id)
+                    ? "hover:-translate-y-0.5 hover:border-gold/50 hover:shadow-lift active:translate-y-0"
                     : "cursor-default"
                 }`}
               >
                 <span
                   className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors ${
                     task.status === "done"
-                      ? "bg-moss-soft text-moss"
-                      : "border border-dashed border-navy/20 text-navy/25 group-hover:border-moss/50 group-hover:text-moss"
+                      ? "bg-sky-soft text-sky"
+                      : sent.includes(task.id)
+                      ? "bg-gold-soft text-gold-deep"
+                      : "border border-dashed border-navy/20 text-navy/25 group-hover:border-gold/60 group-hover:text-gold-deep"
                   }`}
                 >
                   {task.status === "done" ? (
@@ -672,10 +760,18 @@ function TaskGroup({
                     {task.title}
                   </p>
                   <p className="mt-0.5 text-[0.74rem] text-navy-muted">
-                    {task.status === "done" ? "Approved by parent" : `Tap when done · ${child.name}`}
+                    {sent.includes(task.id) ? (
+                      <span className="font-semibold text-gold-deep">
+                        ✓ Sent for approval
+                      </span>
+                    ) : task.status === "done" ? (
+                      "Approved by parent"
+                    ) : (
+                      `Tap when done · ${child.name}`
+                    )}
                   </p>
                 </div>
-                <Pill tone={task.status === "done" ? "moss" : "gold"}>
+                <Pill tone={task.status === "done" ? "sky" : "gold"}>
                   <Timer size={11} />
                   +{formatMinutes(task.reward)}
                 </Pill>
@@ -731,9 +827,10 @@ function CreateTaskSheet({
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const trimmed = title.trim();
-          if (trimmed.length < 3) {
-            setError("Give the task a name with at least 3 letters.");
+          const trimmed = cleanText(title, LIMITS.taskName);
+          const titleError = validateTaskName(trimmed);
+          if (titleError) {
+            setError(titleError);
             return;
           }
           if (!chooseChild) {
@@ -754,7 +851,8 @@ function CreateTaskSheet({
             setTitle(e.target.value);
             setError(null);
           }}
-          maxLength={60}
+          maxLength={LIMITS.taskName}
+          showCount
           autoComplete="off"
           data-autofocus
         />
@@ -770,8 +868,8 @@ function CreateTaskSheet({
                 aria-pressed={reward === m}
                 className={`h-9 rounded-full border px-3.5 text-[0.8rem] font-semibold transition-colors ${
                   reward === m
-                    ? "border-navy bg-navy text-white"
-                    : "border-line bg-paper text-navy-muted hover:border-[#D8CEBE] hover:text-navy"
+                    ? "border-navy bg-navy text-cream"
+                    : "border-line bg-paper text-navy-muted hover:border-line-strong hover:text-navy"
                 }`}
               >
                 +{m}m
@@ -794,7 +892,7 @@ function CreateTaskSheet({
             </div>
           </div>
           {reward < 5 && (
-            <p className="mt-1.5 text-[0.72rem] font-medium text-rose">Minimum reward is 5 minutes.</p>
+            <p className="mt-1.5 text-[0.72rem] font-medium text-gold-deep">Minimum reward is 5 minutes.</p>
           )}
         </div>
 
@@ -815,7 +913,7 @@ function CreateTaskSheet({
                   className={`flex items-center gap-2.5 rounded-xl border p-2.5 text-left transition-colors ${
                     chooseChild === c.id
                       ? "border-navy bg-paper shadow-[0_0_0_1px_rgba(10,35,66,1)]"
-                      : "border-line bg-paper hover:border-[#D8CEBE]"
+                      : "border-line bg-paper hover:border-line-strong"
                   }`}
                 >
                   <Avatar name={c.name} tone={c.tone} size="sm" />
@@ -832,7 +930,7 @@ function CreateTaskSheet({
         </div>
 
         {error && (
-          <p role="alert" className="text-[0.78rem] font-medium text-rose">
+          <p role="alert" className="text-[0.78rem] font-medium text-gold-deep">
             {error}
           </p>
         )}

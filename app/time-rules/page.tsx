@@ -14,6 +14,7 @@ import {
   SectionTitle,
 } from "@/components/ui";
 import { MinuteSlider, Toggle, TimeSelect } from "@/components/forms";
+import type { Tone } from "@/lib/types";
 
 export default function TimeRulesPage() {
   const { children, rules, updateChild, updateRule } = useEmber();
@@ -66,8 +67,8 @@ export default function TimeRulesPage() {
                     aria-pressed={activeTab}
                     className={`inline-flex shrink-0 items-center gap-2 rounded-full border px-3 py-1.5 text-[0.8rem] font-semibold transition-colors ${
                       activeTab
-                        ? "border-navy bg-navy text-white"
-                        : "border-line bg-paper text-navy-muted hover:border-[#D8CEBE] hover:text-navy"
+                        ? "border-gold bg-gold text-navy"
+                        : "border-line bg-paper text-navy-muted hover:border-line-strong hover:text-navy"
                     }`}
                   >
                     {c.name}
@@ -82,7 +83,7 @@ export default function TimeRulesPage() {
               <ChildRules
                 childId={active.id}
                 name={active.name}
-                tone={active.tone}
+                tone={brandTone(active.tone)}
                 dailyLimit={active.dailyLimit}
                 bedtimeEnabled={rule.bedtimeEnabled}
                 bedtime={rule.bedtime}
@@ -107,6 +108,11 @@ export default function TimeRulesPage() {
   );
 }
 
+/** Avatars only ever use the three brand tints; the rest fold into them. */
+function brandTone(tone: Tone): "sky" | "gold" | "lavender" {
+  return tone === "gold" ? "gold" : tone === "lavender" ? "lavender" : "sky";
+}
+
 /* ---------------------------------------------------------------
    The rules editor for one child
    --------------------------------------------------------------- */
@@ -123,7 +129,7 @@ function ChildRules({
 }: {
   childId: string;
   name: string;
-  tone: "sky" | "gold" | "lavender" | "moss" | "rose";
+  tone: "sky" | "gold" | "lavender";
   dailyLimit: number;
   bedtimeEnabled: boolean;
   bedtime: string;
@@ -142,6 +148,7 @@ function ChildRules({
   const [bedTime, setBedTime] = useState(bedtime);
   const [weekOn, setWeekOn] = useState(weekendEnabled);
   const [weekend, setWeekend] = useState(weekendLimit);
+  const [justSaved, setJustSaved] = useState(false);
 
   useEffect(() => {
     setLimit(dailyLimit);
@@ -235,12 +242,14 @@ function ChildRules({
 
           {bedOn && (
             <div className="animate-rise mt-4 space-y-2.5">
-              <p className="block text-[0.76rem] font-semibold text-navy">Screens off at</p>
+              <p className="block text-[0.76rem] font-semibold text-navy">
+                Screens off at <span className="text-gold-deep">{formatClock(bedTime)}</span>
+              </p>
               <TimeSelect value={bedTime} onChange={setBedTime} label={`${name}'s bedtime`} />
               <div className="flex items-center gap-2 pt-0.5">
-                <Pill tone={bedOn ? "moss" : "muted"}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-moss" />
-                  {formatClock(bedTime)} · every night
+                <Pill tone="navy">
+                  <span className="h-1.5 w-1.5 rounded-full bg-gold" />
+                  Screens off at {formatClock(bedTime)}
                 </Pill>
               </div>
             </div>
@@ -248,23 +257,26 @@ function ChildRules({
         </div>
 
         {/* save */}
-        <div className="border-t border-line/70 bg-cream-deep/35 p-4">
+        <div className="flex items-center gap-3 border-t border-line bg-cream-deep/35 p-4">
           <Button
             variant={dirty ? "primary" : "soft"}
             size="lg"
             full
-            onClick={() =>
+            onClick={() => {
               onSave({
                 dailyLimit: limit,
                 bedtimeEnabled: bedOn,
                 bedtime: bedTime,
                 weekendEnabled: weekOn,
                 weekendLimit: weekend,
-              })
-            }
-            className={dirty ? "" : "pointer-events-none text-moss"}
+              });
+              setJustSaved(true);
+              window.setTimeout(() => setJustSaved(false), 2200);
+            }}
+            className={dirty ? "" : "pointer-events-none opacity-60"}
+            done={justSaved}
           >
-            {dirty ? "Save rules" : "✓ Rules up to date"}
+            {justSaved ? "Saved" : dirty ? "Save rules" : "Save rules"}
           </Button>
         </div>
       </Card>

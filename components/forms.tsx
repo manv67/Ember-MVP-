@@ -21,9 +21,7 @@ export function Label({
       className="mb-1.5 flex items-baseline justify-between gap-3 text-[0.8rem] font-semibold text-navy"
     >
       <span>{children}</span>
-      {hint && (
-        <span className="text-[0.72rem] font-medium text-navy-muted">{hint}</span>
-      )}
+      {hint && <span className="text-[0.72rem] font-medium text-navy-muted">{hint}</span>}
     </label>
   );
 }
@@ -37,32 +35,48 @@ export function TextInput({
   error,
   id,
   className = "",
+  showCount,
+  value,
+  maxLength,
   ...props
 }: React.InputHTMLAttributes<HTMLInputElement> & {
   label: string;
   hint?: string;
   error?: string;
+  /** show "12/30" under the field so the cap is never a surprise */
+  showCount?: boolean;
 }) {
   const auto = useId();
   const inputId = id ?? auto;
+  const length = typeof value === "string" ? value.length : 0;
   return (
     <div>
-      <Label htmlFor={inputId} hint={hint}>
+      <Label
+        htmlFor={inputId}
+        hint={showCount && maxLength ? `${length}/${maxLength}` : hint}
+      >
         {label}
       </Label>
       <input
         id={inputId}
-        className={`field ${error ? "border-rose/50" : ""} ${className}`}
+        value={value}
+        maxLength={maxLength}
         aria-invalid={error ? true : undefined}
+        aria-describedby={error ? `${inputId}-error` : undefined}
+        className={`field ${error ? "border-gold-deep/60" : ""} ${className}`}
         {...props}
       />
-      {error && <p className="mt-1.5 text-[0.75rem] font-medium text-rose">{error}</p>}
+      {error && (
+        <p id={`${inputId}-error`} role="alert" className="mt-1.5 text-[0.75rem] font-medium text-gold-deep">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
 /* ---------------------------------------------------------------
-   Segmented control
+   Segmented control — the selected view is always gold
    --------------------------------------------------------------- */
 export function Segmented<T extends string>({
   options,
@@ -96,7 +110,7 @@ export function Segmented<T extends string>({
               size === "sm" ? "h-8 px-3 text-[0.75rem]" : "h-9 px-4 text-[0.8rem]"
             } ${
               selected
-                ? "bg-paper text-navy shadow-[0_2px_8px_-2px_rgba(10,35,66,0.18)]"
+                ? "bg-gold text-navy shadow-[0_2px_10px_-3px_rgba(212,160,86,0.9)]"
                 : "text-navy-muted hover:text-navy"
             }`}
           >
@@ -131,15 +145,15 @@ export function Toggle({
       disabled={disabled}
       onClick={() => onChange(!checked)}
       className={`relative inline-flex h-[1.9rem] w-[3.35rem] shrink-0 items-center rounded-full transition-colors duration-200 disabled:opacity-40 ${
-        checked ? "bg-navy" : "bg-[#DCD4C6]"
+        checked ? "bg-navy" : "bg-line-strong"
       }`}
     >
       <span
         className={`absolute left-[3px] flex h-[1.45rem] w-[1.45rem] items-center justify-center rounded-full shadow-sm transition-transform duration-200 ${
-          checked ? "translate-x-[1.42rem] bg-gold" : "translate-x-0 bg-paper"
+          checked ? "translate-x-[1.42rem] bg-gold" : "translate-x-0 bg-cream"
         }`}
       >
-        {checked && <span className="h-1.5 w-1.5 rounded-full bg-white/85" />}
+        {checked && <span className="h-1.5 w-1.5 rounded-full bg-navy/60" />}
       </span>
     </button>
   );
@@ -147,7 +161,19 @@ export function Toggle({
 
 /* ---------------------------------------------------------------
    Slider — minutes, 30m → 8h, 15-minute steps
+   The live value is written out in words, so it reads at a glance.
    --------------------------------------------------------------- */
+
+/** 150 → "2 hours 30 minutes" — the spoken form used beside the slider. */
+export function spokenMinutes(total: number): string {
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  const parts: string[] = [];
+  if (h > 0) parts.push(`${h} ${h === 1 ? "hour" : "hours"}`);
+  if (m > 0) parts.push(`${m} ${m === 1 ? "minute" : "minutes"}`);
+  return parts.length ? parts.join(" ") : "0 minutes";
+}
+
 export function MinuteSlider({
   value,
   onChange,
@@ -155,6 +181,7 @@ export function MinuteSlider({
   max = 480,
   step = 15,
   label,
+  spoken = true,
   format = (m) => {
     const h = Math.floor(m / 60);
     const mm = m % 60;
@@ -168,13 +195,15 @@ export function MinuteSlider({
   max?: number;
   step?: number;
   label: string;
+  /** show the value in words underneath — on for the rules page */
+  spoken?: boolean;
   format?: (minutes: number) => string;
 }) {
   const pct = ((value - min) / (max - min)) * 100;
   return (
     <div>
-      <div className="mb-3 flex items-end justify-between">
-        <span className="text-[2rem] font-semibold leading-none tracking-[-0.02em] text-navy">
+      <div className="mb-3 flex items-end justify-between gap-3">
+        <span className="text-[1.9rem] font-semibold leading-none tracking-[-0.02em] text-navy">
           {format(value)}
         </span>
         <span className="pb-1 text-[0.78rem] font-medium text-navy-muted">per day</span>
@@ -187,12 +216,22 @@ export function MinuteSlider({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
         aria-label={label}
+        aria-valuetext={spokenMinutes(value)}
         className="ember-range w-full"
         style={{ ["--pct" as string]: `${pct}%` }}
       />
-      <div className="mt-2 flex justify-between text-[0.68rem] font-medium uppercase tracking-[0.08em] text-navy-muted/80">
-        <span>30m</span>
-        <span>8h</span>
+      <div className="mt-2 flex items-center justify-between gap-3">
+        <span className="text-[0.68rem] font-medium uppercase tracking-[0.08em] text-navy-muted/80">
+          30m
+        </span>
+        {spoken && (
+          <span className="text-[0.78rem] font-semibold text-gold-deep">
+            {spokenMinutes(value)}
+          </span>
+        )}
+        <span className="text-[0.68rem] font-medium uppercase tracking-[0.08em] text-navy-muted/80">
+          8h
+        </span>
       </div>
     </div>
   );
@@ -253,5 +292,22 @@ export function TimeSelect({
         <path d="m6 9 6 6 6-6" />
       </svg>
     </div>
+  );
+}
+
+/* ---------------------------------------------------------------
+   Saved flag — the quiet "✓ Saved" that follows a write
+   --------------------------------------------------------------- */
+export function SavedFlag({ visible, failed }: { visible: boolean; failed?: boolean }) {
+  return (
+    <span
+      role="status"
+      aria-live="polite"
+      className={`inline-flex items-center gap-1.5 text-[0.74rem] font-semibold transition-opacity duration-300 ${
+        visible ? "opacity-100" : "opacity-0"
+      } ${failed ? "text-gold-deep" : "text-sky"}`}
+    >
+      {failed ? "Couldn't save — storage is full" : "✓ Saved"}
+    </span>
   );
 }

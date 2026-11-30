@@ -2,24 +2,26 @@
 
 /* ---------------------------------------------------------------
    Ember — brand tokens
+   The palette is deliberately small. Every surface, border, icon and
+   label in the app is derived from these six values:
+     cream #F8F5F0 · navy #0A2342 · gold #D4A056
+     sky #3B7CB8 · charcoal #2C2C2C · warm grey #76726A / #E0DCD4
    --------------------------------------------------------------- */
 @theme {
   --color-cream: #f8f5f0;
-  --color-cream-deep: #f1ece3;
-  --color-paper: #fffdfa;
+  --color-cream-deep: #efeae1;
+  --color-paper: #fdfbf7;
   --color-navy: #0a2342;
   --color-navy-soft: #16365c;
-  --color-navy-muted: #5b6b7f;
+  --color-ink: #2c2c2c;
+  --color-navy-muted: #76726a;
   --color-gold: #d4a056;
-  --color-gold-deep: #b9853a;
+  --color-gold-deep: #a1743a;
   --color-gold-soft: #f6e9d2;
   --color-sky: #3b7cb8;
-  --color-sky-soft: #e3eef8;
-  --color-line: #e8e1d5;
-  --color-moss: #4f7d5c;
-  --color-moss-soft: #e4efe5;
-  --color-rose: #b3544d;
-  --color-rose-soft: #f8e7e4;
+  --color-sky-soft: #e7f0f8;
+  --color-line: #e0dcd4;
+  --color-line-strong: #cfc7b8;
 
   --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system,
     "Segoe UI", sans-serif;
@@ -40,7 +42,7 @@
 
   html {
     background-color: var(--color-cream);
-    color: var(--color-navy);
+    color: var(--color-ink);
     font-feature-settings: "cv11", "ss01", "calt";
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
@@ -60,8 +62,15 @@
         rgba(248, 245, 240, 0) 55%
       );
     background-repeat: no-repeat;
-    color: var(--color-navy);
+    color: var(--color-ink);
     font-family: var(--font-sans);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    color: var(--color-navy);
   }
 
   ::selection {
@@ -115,18 +124,19 @@
     background-color: var(--color-paper);
     padding: 0 0.95rem;
     font-size: 0.95rem;
-    color: var(--color-navy);
+    color: var(--color-ink);
     transition:
       border-color 0.15s ease,
       box-shadow 0.15s ease;
   }
 
   .field::placeholder {
-    color: #9aa6b4;
+    color: var(--color-navy-muted);
+    opacity: 0.7;
   }
 
   .field:hover {
-    border-color: #d9d0c1;
+    border-color: var(--color-line-strong);
   }
 
   .field:focus {
@@ -135,7 +145,6 @@
     box-shadow: 0 0 0 3px rgba(59, 124, 184, 0.14);
   }
 }
-
 
 /* ---------------------------------------------------------------
    Range — a calm gold track with a navy thumb
@@ -155,15 +164,15 @@
     to right,
     var(--color-gold) 0%,
     var(--color-gold) var(--pct, 50%),
-    #eae3d6 var(--pct, 50%),
-    #eae3d6 100%
+    var(--color-cream-deep) var(--pct, 50%),
+    var(--color-cream-deep) 100%
   );
 }
 
 .ember-range::-moz-range-track {
   height: 0.55rem;
   border-radius: 999px;
-  background: #eae3d6;
+  background: var(--color-cream-deep);
 }
 
 .ember-range::-moz-range-progress {
@@ -266,12 +275,12 @@
 /* thin, brand-consistent scrollbars inside sheets */
 .scroll-slim {
   scrollbar-width: thin;
-  scrollbar-color: #d9d0c1 transparent;
+  scrollbar-color: var(--color-line-strong) transparent;
 }
 .scroll-slim::-webkit-scrollbar {
   width: 6px;
 }
 .scroll-slim::-webkit-scrollbar-thumb {
-  background-color: #d9d0c1;
+  background-color: var(--color-line-strong);
   border-radius: 999px;
 }

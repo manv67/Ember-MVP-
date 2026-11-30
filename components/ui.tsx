@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef } from "react";
-import { Check, ChevronRight, X } from "lucide-react";
+import { AlertTriangle, Check, ChevronRight, X } from "lucide-react";
 import { initialsOf, toneStyles } from "@/lib/format";
 import type { Tone } from "@/lib/types";
 
@@ -19,7 +19,7 @@ export function Card({
 }) {
   return (
     <As
-      className={`rounded-[1.4rem] border border-line/80 bg-paper shadow-soft ${className}`}
+      className={`rounded-[1.4rem] border border-line bg-paper shadow-soft ${className}`}
     >
       {children}
     </As>
@@ -55,12 +55,15 @@ type ButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "gold" | "soft" | "ghost" | "outline" | "danger";
   size?: "sm" | "md" | "lg";
   full?: boolean;
+  /** transient confirmation state, e.g. "✓ Saved" */
+  done?: boolean;
 };
 
 export function Button({
   variant = "primary",
   size = "md",
   full = false,
+  done = false,
   className = "",
   children,
   ...props
@@ -74,22 +77,26 @@ export function Button({
   };
   const variants = {
     primary:
-      "bg-navy text-white shadow-[0_10px_24px_-12px_rgba(10,35,66,0.6)] hover:bg-navy-soft",
-    gold: "bg-gold text-[#3A2A0F] shadow-gold hover:bg-[#C9964C]",
-    soft: "bg-white text-navy border border-line hover:border-[#D8CEBE] hover:bg-[#FFFDF9]",
+      "bg-navy text-cream shadow-[0_10px_24px_-12px_rgba(10,35,66,0.6)] hover:bg-navy-soft",
+    gold: "bg-gold text-navy shadow-gold hover:bg-gold-deep",
+    soft: "bg-cream text-navy border border-line hover:border-line-strong hover:bg-cream-deep/60",
     ghost: "text-navy-muted hover:bg-navy/[0.05] hover:text-navy",
-    outline:
-      "border border-navy/15 text-navy hover:border-navy/30 hover:bg-navy/[0.03]",
-    danger: "bg-rose-soft text-rose hover:bg-[#F3DAD6]",
+    outline: "border border-navy/15 text-navy hover:border-navy/30 hover:bg-navy/[0.03]",
+    danger: "bg-navy text-cream hover:bg-navy-soft",
   };
   return (
     <button
-      className={`${base} ${sizes[size]} ${variants[variant]} ${
-        full ? "w-full" : ""
-      } ${className}`}
+      className={`${base} ${sizes[size]} ${variants[variant]} ${full ? "w-full" : ""} ${className}`}
       {...props}
     >
-      {children}
+      {done ? (
+        <span className="inline-flex items-center gap-2 text-gold">
+          <Check size={16} strokeWidth={3} />
+          {children}
+        </span>
+      ) : (
+        children
+      )}
     </button>
   );
 }
@@ -103,7 +110,7 @@ export function IconTile({
   size = "md",
 }: {
   children: React.ReactNode;
-  tone?: "navy" | "gold" | "sky" | "moss" | "rose";
+  tone?: "navy" | "gold" | "sky";
   size?: "sm" | "md" | "lg";
 }) {
   const sizes = {
@@ -112,11 +119,9 @@ export function IconTile({
     lg: "h-14 w-14 rounded-2xl",
   };
   const tones = {
-    navy: "bg-navy text-white",
-    gold: "bg-gold-soft text-[#8A6121]",
+    navy: "bg-navy text-cream",
+    gold: "bg-gold-soft text-gold-deep",
     sky: "bg-sky-soft text-sky",
-    moss: "bg-moss-soft text-moss",
-    rose: "bg-rose-soft text-rose",
   };
   return (
     <span
@@ -170,7 +175,7 @@ export function ProgressBar({
 }: {
   value: number;
   max: number;
-  tone?: "navy" | "gold" | "sky" | "moss" | "rose";
+  tone?: "navy" | "gold" | "sky";
   height?: string;
   label?: string;
 }) {
@@ -179,12 +184,10 @@ export function ProgressBar({
     navy: "bg-navy",
     gold: "bg-gold",
     sky: "bg-sky",
-    moss: "bg-moss",
-    rose: "bg-rose",
   };
   return (
     <div
-      className={`w-full overflow-hidden rounded-full bg-[#EDE7DC] ${height}`}
+      className={`w-full overflow-hidden rounded-full bg-cream-deep ${height}`}
       role="progressbar"
       aria-valuenow={Math.round(value)}
       aria-valuemin={0}
@@ -288,6 +291,88 @@ export function Sheet({
 }
 
 /* ---------------------------------------------------------------
+   Confirm — the one dialog used for anything destructive
+   --------------------------------------------------------------- */
+export function ConfirmDialog({
+  open,
+  title,
+  body,
+  confirmLabel = "Delete",
+  cancelLabel = "Cancel",
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  title: string;
+  body: string;
+  confirmLabel?: string;
+  cancelLabel?: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onCancel();
+    };
+    document.addEventListener("keydown", onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    // land on Cancel — the safe choice
+    const t = setTimeout(() => {
+      panelRef.current?.querySelector<HTMLElement>("[data-cancel]")?.focus();
+    }, 60);
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.body.style.overflow = prev;
+      clearTimeout(t);
+    };
+  }, [open, onCancel]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-center justify-center p-5">
+      <div
+        className="animate-fade absolute inset-0 bg-navy/40 backdrop-blur-[2px]"
+        onClick={onCancel}
+        aria-hidden="true"
+      />
+      <div
+        ref={panelRef}
+        role="alertdialog"
+        aria-modal="true"
+        aria-label={title}
+        className="animate-pop relative w-full max-w-sm rounded-[1.4rem] border border-line bg-cream p-6 shadow-lift"
+      >
+        <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-gold-soft text-gold-deep">
+          <AlertTriangle size={20} strokeWidth={2.2} />
+        </div>
+        <h2 className="text-[1.1rem] font-semibold leading-snug text-navy">{title}</h2>
+        <p className="mt-1.5 text-[0.85rem] leading-relaxed text-ink/80">{body}</p>
+        <div className="mt-6 flex gap-3">
+          <Button
+            type="button"
+            variant="soft"
+            full
+            onClick={onCancel}
+            data-cancel
+            data-autofocus
+          >
+            {cancelLabel}
+          </Button>
+          <Button type="button" variant="danger" full onClick={onConfirm}>
+            {confirmLabel}
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/* ---------------------------------------------------------------
    Pill
    --------------------------------------------------------------- */
 export function Pill({
@@ -296,16 +381,14 @@ export function Pill({
   className = "",
 }: {
   children: React.ReactNode;
-  tone?: "muted" | "gold" | "sky" | "moss" | "rose" | "navy";
+  tone?: "muted" | "gold" | "sky" | "navy";
   className?: string;
 }) {
   const tones = {
     muted: "bg-navy/[0.055] text-navy-muted",
-    gold: "bg-gold-soft text-[#8A6121]",
-    sky: "bg-sky-soft text-[#2A6291]",
-    moss: "bg-moss-soft text-moss",
-    rose: "bg-rose-soft text-rose",
-    navy: "bg-navy text-white",
+    gold: "bg-gold-soft text-gold-deep",
+    sky: "bg-sky-soft text-sky",
+    navy: "bg-navy text-cream",
   };
   return (
     <span
@@ -379,7 +462,7 @@ export function RowLink({
 export function CheckLine({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex items-start gap-2.5 text-[0.85rem] leading-relaxed text-navy-muted">
-      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-moss-soft text-moss">
+      <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-gold-soft text-gold-deep">
         <Check size={11} strokeWidth={3} />
       </span>
       {children}

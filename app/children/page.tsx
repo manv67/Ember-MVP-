@@ -2,25 +2,28 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { ChevronLeft, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
+import { Check, ChevronLeft, Plus, ShieldCheck, Trash2, Users } from "lucide-react";
 import { useEmber, useToast } from "@/lib/store";
-import {
-  formatClock,
-  formatMinutes,
-  limitFor,
-  toneOrder,
-  toneStyles,
-} from "@/lib/format";
+import { formatClock, formatMinutes, limitFor, toneStyles } from "@/lib/format";
 import {
   Avatar,
   Button,
   Card,
+  ConfirmDialog,
   EmptyState,
   ProgressBar,
   Sheet,
 } from "@/components/ui";
 import { MinuteSlider, TextInput } from "@/components/forms";
+import { LIMITS, cleanText, validateChildName } from "@/lib/validate";
 import type { Child, Tone } from "@/lib/types";
+
+/** Avatar colours on offer — brand tints only, so no stray hues creep in. */
+const TONE_CHOICES: { value: Tone; label: string; swatch: string }[] = [
+  { value: "sky", label: "Sky blue", swatch: "bg-[#3B7CB8]" },
+  { value: "gold", label: "Gold", swatch: "bg-[#D4A056]" },
+  { value: "lavender", label: "Slate", swatch: "bg-[#5E7F9C]" },
+];
 
 export default function ChildrenPage() {
   const { children, tasks, rules, usage, addChild, updateChild, removeChild } = useEmber();
@@ -28,7 +31,7 @@ export default function ChildrenPage() {
 
   const [adding, setAdding] = useState(false);
   const [selected, setSelected] = useState<Child | null>(null);
-  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
 
   const child = selected ? children.find((c) => c.id === selected.id) ?? null : null;
 
@@ -51,7 +54,7 @@ export default function ChildrenPage() {
         <Card className="animate-rise overflow-hidden">
           <EmptyState
             icon={<Users size={26} strokeWidth={1.7} />}
-            title="No children added yet"
+            title="No profiles added"
             body="Tap + to get started. Add a name, an age and a daily limit — you can fine-tune everything later."
             action={
               <Button variant="gold" onClick={() => setAdding(true)}>
@@ -75,15 +78,15 @@ export default function ChildrenPage() {
                 key={c.id}
                 onClick={() => {
                   setSelected(c);
-                  setConfirmRemove(false);
+                  setConfirmingRemove(false);
                 }}
-                className="animate-rise group block w-full rounded-[1.4rem] border border-line/80 bg-paper p-4 text-left shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-[#DCD3C4] hover:shadow-lift sm:p-5"
+                className="animate-rise group block w-full rounded-[1.4rem] border border-line/80 bg-paper p-4 text-left shadow-soft transition-all duration-200 hover:-translate-y-0.5 hover:border-line hover:shadow-lift sm:p-5"
                 style={{ animationDelay: `${i * 55}ms` }}
               >
                 <div className="flex items-center gap-3.5">
                   <Avatar name={c.name} tone={c.tone} size="lg" />
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
+                    <div className="flex min-w-0 items-center gap-2">
                       <p className="truncate text-[1.02rem] font-semibold text-navy">{c.name}</p>
                       <span className="shrink-0 rounded-full bg-cream-deep px-2 py-0.5 text-[0.68rem] font-semibold text-navy-muted">
                         {c.age} yrs
@@ -109,7 +112,7 @@ export default function ChildrenPage() {
                   <ProgressBar
                     value={used}
                     max={limit}
-                    tone={c.tone === "gold" ? "gold" : c.tone === "moss" ? "moss" : "sky"}
+                    tone={c.tone === "gold" ? "gold" : "sky"}
                     height="h-1.5"
                     label={`${c.name}'s screen time today`}
                   />
@@ -121,7 +124,7 @@ export default function ChildrenPage() {
                       </span>
                     )}
                     {pending > 0 && (
-                      <span className="rounded-full bg-gold-soft px-2 py-0.5 font-semibold text-[#8A6121]">
+                      <span className="rounded-full bg-gold-soft px-2 py-0.5 font-semibold text-gold-deep">
                         {pending} to approve
                       </span>
                     )}
@@ -133,7 +136,7 @@ export default function ChildrenPage() {
 
           <Link
             href="/time-rules"
-            className="flex items-center justify-between rounded-[1.25rem] border border-dashed border-line bg-transparent px-4 py-3.5 text-[0.85rem] font-medium text-navy-muted transition-colors hover:border-[#D3C9B9] hover:text-navy"
+            className="flex items-center justify-between rounded-[1.25rem] border border-dashed border-line bg-transparent px-4 py-3.5 text-[0.85rem] font-medium text-navy-muted transition-colors hover:border-line-strong hover:text-navy"
           >
             <span className="inline-flex min-w-0 items-center gap-2">
               <ShieldCheck size={16} className="shrink-0 text-sky" />
@@ -161,7 +164,7 @@ export default function ChildrenPage() {
         open={!!child}
         onClose={() => {
           setSelected(null);
-          setConfirmRemove(false);
+          setConfirmingRemove(false);
         }}
         title={child ? child.name : "Child"}
         description={child ? `${child.age} years old` : undefined}
@@ -170,25 +173,33 @@ export default function ChildrenPage() {
           <EditChildForm
             key={child.id}
             child={child}
+            siblings={children}
             onSave={(patch) => {
               updateChild(child.id, patch);
               setSelected(null);
               showToast("Child updated");
             }}
-            onRemove={() => {
-              if (!confirmRemove) {
-                setConfirmRemove(true);
-                return;
-              }
-              removeChild(child.id);
-              setSelected(null);
-              setConfirmRemove(false);
-              showToast(`${child.name} removed`);
-            }}
-            confirmRemove={confirmRemove}
+            onRemove={() => setConfirmingRemove(true)}
           />
         )}
       </Sheet>
+
+      <ConfirmDialog
+        open={!!child && confirmingRemove}
+        title={`Remove ${child?.name ?? "this child"}?`}
+        body="This cannot be undone. Their tasks, earned time and rules go with them."
+        confirmLabel="Delete"
+        cancelLabel="Cancel"
+        onCancel={() => setConfirmingRemove(false)}
+        onConfirm={() => {
+          if (!child) return;
+          const name = child.name;
+          removeChild(child.id);
+          setSelected(null);
+          setConfirmingRemove(false);
+          showToast(`${name} removed`);
+        }}
+      />
     </div>
   );
 }
@@ -233,18 +244,15 @@ function AddChildSheet({
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const trimmed = name.trim();
+          const trimmed = cleanText(name, LIMITS.childName);
+          const nameError = validateChildName(trimmed, children);
+          if (nameError) {
+            setError(nameError);
+            return;
+          }
           const ageNum = Number(age);
-          if (trimmed.length < 2) {
-            setError("Please enter a name with at least 2 letters.");
-            return;
-          }
-          if (children.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
-            setError("There's already a child with that name.");
-            return;
-          }
-          if (!Number.isFinite(ageNum) || ageNum < 1 || ageNum > 18) {
-            setError("Age should be between 1 and 18.");
+          if (!Number.isFinite(ageNum) || ageNum < LIMITS.ageMin || ageNum > LIMITS.ageMax) {
+            setError(`Age should be between ${LIMITS.ageMin} and ${LIMITS.ageMax}.`);
             return;
           }
           setError(null);
@@ -262,7 +270,8 @@ function AddChildSheet({
           }}
           data-autofocus
           autoComplete="off"
-          maxLength={40}
+          maxLength={LIMITS.childName}
+          showCount
         />
         <TextInput
           label="Age"
@@ -280,13 +289,13 @@ function AddChildSheet({
             value={limit}
             onChange={setLimit}
             label="Daily time limit"
-            min={30}
-            max={480}
+            min={LIMITS.minutesMin}
+            max={LIMITS.minutesMax}
           />
         </div>
 
         {error && (
-          <p role="alert" className="text-[0.78rem] font-medium text-rose">
+          <p role="alert" className="text-[0.78rem] font-medium text-gold-deep">
             {error}
           </p>
         )}
@@ -317,31 +326,39 @@ function AddChildSheet({
    --------------------------------------------------------------- */
 function EditChildForm({
   child,
+  siblings,
   onSave,
   onRemove,
-  confirmRemove,
 }: {
   child: Child;
+  siblings: Child[];
   onSave: (patch: Partial<Omit<Child, "id">>) => void;
   onRemove: () => void;
-  confirmRemove: boolean;
 }) {
   const [name, setName] = useState(child.name);
   const [age, setAge] = useState(String(child.age));
   const [limit, setLimit] = useState(child.dailyLimit);
   const [tone, setTone] = useState<Tone>(child.tone);
+  const [error, setError] = useState<string | null>(null);
 
   return (
     <form
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        const trimmed = name.trim();
-        if (trimmed.length < 2) return;
+        const trimmed = cleanText(name, LIMITS.childName);
+        const nameError = validateChildName(trimmed, siblings, child.id);
+        if (nameError) {
+          setError(nameError);
+          return;
+        }
         const ageNum = Number(age);
+        setError(null);
         onSave({
           name: trimmed,
-          age: Number.isFinite(ageNum) ? Math.min(18, Math.max(1, ageNum)) : child.age,
+          age: Number.isFinite(ageNum)
+            ? Math.min(LIMITS.ageMax, Math.max(LIMITS.ageMin, Math.round(ageNum)))
+            : child.age,
           dailyLimit: limit,
           tone,
         });
@@ -351,18 +368,20 @@ function EditChildForm({
         <Avatar name={name || child.name} tone={tone} size="xl" />
         <div className="min-w-0">
           <p className="text-[0.78rem] font-semibold text-navy">Avatar colour</p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            {toneOrder.map((t) => (
+          <div className="mt-2 flex flex-wrap gap-3.5">
+            {TONE_CHOICES.map(({ value, label, swatch }) => (
               <button
-                key={t}
+                key={value}
                 type="button"
-                aria-label={`Use ${t} avatar`}
-                aria-pressed={tone === t}
-                onClick={() => setTone(t)}
-                className={`h-7 w-7 rounded-full ring-2 ring-offset-2 ring-offset-paper transition-transform ${toneStyles[t].dot} ${
-                  tone === t ? "scale-110 ring-navy/70" : "ring-transparent hover:scale-105"
+                aria-label={`Avatar colour: ${label}`}
+                aria-pressed={tone === value}
+                onClick={() => setTone(value)}
+                className={`flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-offset-2 ring-offset-paper transition-transform ${swatch} ${
+                  tone === value ? "scale-105 ring-navy" : "ring-transparent hover:scale-105"
                 }`}
-              />
+              >
+                {tone === value && <Check size={17} strokeWidth={3.2} className="text-navy" />}
+              </button>
             ))}
           </div>
         </div>
@@ -371,23 +390,34 @@ function EditChildForm({
       <TextInput
         label="Name"
         value={name}
-        onChange={(e) => setName(e.target.value)}
-        maxLength={40}
+        onChange={(e) => {
+          setName(e.target.value);
+          setError(null);
+        }}
+        maxLength={LIMITS.childName}
+        showCount
+        error={error ?? undefined}
         data-autofocus
       />
       <TextInput
         label="Age"
         type="number"
         inputMode="numeric"
-        min={1}
-        max={18}
+        min={LIMITS.ageMin}
+        max={LIMITS.ageMax}
         value={age}
         onChange={(e) => setAge(e.target.value)}
       />
 
       <div className="rounded-[1.1rem] border border-line bg-paper p-4">
         <p className="mb-3 text-[0.8rem] font-semibold text-navy">Daily time limit</p>
-        <MinuteSlider value={limit} onChange={setLimit} label="Daily time limit" />
+        <MinuteSlider
+          value={limit}
+          onChange={setLimit}
+          label="Daily time limit"
+          min={LIMITS.minutesMin}
+          max={LIMITS.minutesMax}
+        />
       </div>
 
       <div className="flex flex-col gap-3 pt-1 sm:flex-row">
@@ -396,20 +426,14 @@ function EditChildForm({
         </Button>
         <Button
           type="button"
-          variant={confirmRemove ? "danger" : "soft"}
+          variant="soft"
           onClick={onRemove}
-          className="gap-2 sm:w-auto sm:shrink-0"
-          aria-live="polite"
+          className="gap-2 text-navy-muted sm:w-auto sm:shrink-0"
         >
           <Trash2 size={16} />
-          {confirmRemove ? `Remove ${child.name}?` : "Remove"}
+          Remove
         </Button>
       </div>
-      {confirmRemove && (
-        <p className="text-[0.75rem] leading-relaxed text-navy-muted">
-          This removes {child.name}, their tasks and their rules. Tap again to confirm.
-        </p>
-      )}
     </form>
   );
 }

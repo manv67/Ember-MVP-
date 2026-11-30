@@ -71,8 +71,8 @@ export default function DashboardPage() {
       <section className="animate-rise">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[0.8rem] font-medium text-navy-muted">{dateLabel}</p>
-          <Pill tone={attention ? "gold" : "moss"}>
-            <span className={`h-1.5 w-1.5 rounded-full ${attention ? "bg-gold-deep" : "bg-moss"}`} />
+          <Pill tone={attention ? "gold" : "sky"}>
+            <span className={`h-1.5 w-1.5 rounded-full ${attention ? "bg-gold-deep" : "bg-sky"}`} />
             {!ready
               ? "Loading"
               : attention
@@ -83,6 +83,9 @@ export default function DashboardPage() {
         <h1 className="mt-1.5 text-[1.85rem] font-semibold leading-tight tracking-[-0.025em] text-navy sm:text-[2.1rem]">
           Welcome back, {firstName}
         </h1>
+        <p className="mt-1 text-[0.82rem] font-medium text-navy-muted">
+          Ember — safe, strong and secure.
+        </p>
       </section>
 
       {/* the three cards */}
@@ -140,7 +143,7 @@ export default function DashboardPage() {
                         <ProgressBar
                           value={used}
                           max={limit}
-                          tone={child.tone === "gold" ? "gold" : child.tone === "moss" ? "moss" : "sky"}
+                          tone={child.tone === "gold" ? "gold" : "sky"}
                           height="h-1.5"
                           label={`${child.name}'s screen time`}
                         />
@@ -190,7 +193,7 @@ export default function DashboardPage() {
             {pending.length > 0 ? (
               <Link
                 href="/tasks"
-                className="flex items-center gap-2.5 rounded-xl bg-gold-soft/70 px-3 py-2.5 text-[0.8rem] font-medium text-[#7A5620] transition-colors hover:bg-gold-soft"
+                className="flex items-center gap-2.5 rounded-xl bg-gold-soft/70 px-3 py-2.5 text-[0.8rem] font-medium text-gold-deep transition-colors hover:bg-gold-soft"
               >
                 <Hourglass size={15} strokeWidth={2.2} className="shrink-0" />
                 <span className="min-w-0 flex-1 truncate">
@@ -199,7 +202,7 @@ export default function DashboardPage() {
                 <ArrowRight size={14} className="shrink-0" />
               </Link>
             ) : (
-              <div className="flex items-center gap-2.5 rounded-xl bg-moss-soft/70 px-3 py-2.5 text-[0.8rem] font-medium text-moss">
+              <div className="flex items-center gap-2.5 rounded-xl bg-sky-soft px-3 py-2.5 text-[0.8rem] font-medium text-sky">
                 <CheckCircle2 size={15} strokeWidth={2.2} className="shrink-0" />
                 All caught up — nothing to approve
               </div>
@@ -247,8 +250,8 @@ export default function DashboardPage() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-moss-soft px-2.5 py-1 text-[0.72rem] font-semibold text-moss">
-                  <span className="h-1.5 w-1.5 rounded-full bg-moss" />
+                <div className="mt-4 inline-flex items-center gap-1.5 rounded-full bg-gold-soft px-2.5 py-1 text-[0.72rem] font-semibold text-gold-deep">
+                  <span className="h-1.5 w-1.5 rounded-full bg-gold" />
                   Active
                 </div>
               </>
@@ -267,8 +270,8 @@ export default function DashboardPage() {
       {/* quick actions */}
       <section className="animate-rise">
         <SectionTitle>Quick actions</SectionTitle>
-        <div className="flex flex-col gap-3 sm:flex-row">
-          <Link href="/time-rules" className="sm:flex-1">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Link href="/time-rules" className="block">
             <Button variant="primary" size="lg" full className="justify-between px-6">
               <span className="inline-flex items-center gap-2.5">
                 <Clock size={18} strokeWidth={2.2} />
@@ -277,7 +280,7 @@ export default function DashboardPage() {
               <ArrowRight size={18} />
             </Button>
           </Link>
-          <Link href="/tasks" className="sm:shrink-0">
+          <Link href="/tasks" className="block">
             <Button variant="soft" size="lg" full className="px-6">
               <Plus size={17} />
               Create a task

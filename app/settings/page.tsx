@@ -12,11 +12,20 @@ import {
   UserRound,
 } from "lucide-react";
 import { useEmber, useToast } from "@/lib/store";
-import { Avatar, Button, Card, Pill, SectionTitle, Sheet } from "@/components/ui";
-import { TextInput } from "@/components/forms";
+import {
+  Avatar,
+  Button,
+  Card,
+  ConfirmDialog,
+  Pill,
+  SectionTitle,
+  Sheet,
+} from "@/components/ui";
+import { SavedFlag, TextInput } from "@/components/forms";
+import { LIMITS, cleanText, validateEmail, validateParentName } from "@/lib/validate";
 
 export default function SettingsPage() {
-  const { parent, children, updateParent, resetDemo } = useEmber();
+  const { parent, children, updateParent, resetDemo, saveStatus } = useEmber();
   const { showToast } = useToast();
   const router = useRouter();
 
@@ -45,7 +54,11 @@ export default function SettingsPage() {
 
       {/* account */}
       <section className="animate-rise">
-        <SectionTitle>Account</SectionTitle>
+        <SectionTitle
+          action={<SavedFlag visible={saveStatus !== "idle"} failed={saveStatus === "error"} />}
+        >
+          Account
+        </SectionTitle>
         <Card className="overflow-hidden">
           <SettingRow
             icon={<UserRound size={17} />}
@@ -76,7 +89,7 @@ export default function SettingsPage() {
             onClick={() => setTab("about")}
             className="flex w-full items-center gap-3.5 px-4 py-4 text-left transition-colors hover:bg-cream/70"
           >
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-soft text-[#8A6121]">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gold-soft text-gold-deep">
               <ShieldCheck size={18} />
             </span>
             <span className="min-w-0 flex-1">
@@ -104,21 +117,13 @@ export default function SettingsPage() {
               </p>
             </div>
             <Button
-              variant={confirmReset ? "danger" : "soft"}
+              variant="soft"
               size="sm"
-              onClick={() => {
-                if (!confirmReset) {
-                  setConfirmReset(true);
-                  return;
-                }
-                resetDemo();
-                setConfirmReset(false);
-                showToast("Demo family restored");
-              }}
+              onClick={() => setConfirmReset(true)}
               className="shrink-0 gap-1.5"
             >
               <RotateCcw size={14} />
-              {confirmReset ? "Tap to confirm" : "Reset"}
+              Reset all data
             </Button>
           </div>
         </Card>
@@ -133,7 +138,7 @@ export default function SettingsPage() {
             showToast("Signed out");
             router.push("/");
           }}
-          className="gap-2 border-rose/20 text-rose hover:border-rose/35 hover:bg-rose-soft/50"
+          className="gap-2"
         >
           <LogOut size={17} />
           Log out
@@ -168,6 +173,20 @@ export default function SettingsPage() {
         }}
       />
       <AboutSheet open={tab === "about"} onClose={() => setTab(null)} />
+
+      <ConfirmDialog
+        open={confirmReset}
+        title="Clear everything?"
+        body="This demo will be fresh — the sample family is restored and anything you added is gone. This cannot be undone."
+        confirmLabel="Reset"
+        cancelLabel="Cancel"
+        onCancel={() => setConfirmReset(false)}
+        onConfirm={() => {
+          resetDemo();
+          setConfirmReset(false);
+          showToast("Demo family restored");
+        }}
+      />
     </div>
   );
 }
@@ -224,13 +243,15 @@ function AccountSheet({
         className="space-y-5"
         onSubmit={(e) => {
           e.preventDefault();
-          const trimmed = name.trim();
-          if (trimmed.length < 2) {
-            setError("Please enter your name.");
+          const trimmed = cleanText(name, LIMITS.parentName);
+          const nameError = validateParentName(trimmed);
+          if (nameError) {
+            setError(nameError);
             return;
           }
-          if (!/^\S+@\S+\.\S+$/.test(email.trim())) {
-            setError("Please enter a valid email address.");
+          const emailError = validateEmail(email);
+          if (emailError) {
+            setError(emailError);
             return;
           }
           setError(null);
@@ -245,7 +266,8 @@ function AccountSheet({
             setError(null);
           }}
           data-autofocus
-          maxLength={60}
+          maxLength={LIMITS.parentName}
+          showCount
         />
         <TextInput
           label="Email"
@@ -258,7 +280,7 @@ function AccountSheet({
           autoComplete="email"
         />
         {error && (
-          <p role="alert" className="text-[0.78rem] font-medium text-rose">
+          <p role="alert" className="text-[0.78rem] font-medium text-gold-deep">
             {error}
           </p>
         )}
@@ -343,7 +365,7 @@ function PasswordSheet({
           autoComplete="new-password"
         />
         {error && (
-          <p role="alert" className="text-[0.78rem] font-medium text-rose">
+          <p role="alert" className="text-[0.78rem] font-medium text-gold-deep">
             {error}
           </p>
         )}
