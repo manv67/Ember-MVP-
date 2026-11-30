@@ -1,30 +1,72 @@
-# 🔥 Ember MVP — Simple Parental Controls
+# 🔥 Ember — Simple Parental Controls
 
 > **Safe, strong and secure.**
 
-## 📌 What Is This?
-Ember MVP is a focused, minimal parental controls app that replaces screen time battles with motivation. Kids earn screen time by completing real-world tasks — homework, chores, offline activities. Fair boundaries, trust-based.
+A focused, minimal parental controls app that replaces screen time battles with
+motivation. Children earn screen time by completing real-world tasks — homework,
+chores, offline activities — with clear limits and a calm bedtime rule.
 
-This is our production-ready foundation. The full Ember wellbeing platform builds on top of this — see our roadmap.
+**Live:** [ember-mvp.vercel.app](https://ember-mvp.vercel.app)
 
-## ✨ Core Features
-- 📱 **Dashboard** — at-a-glance screen time overview
-- 👨‍👩‍👧‍👦 **Child Profiles** — manage multiple children, set daily limits
-- ✅ **Tasks & Rewards** — complete tasks → earn screen time
-- 🌙 **Time Rules** — daily limits + bedtime schedules
-- 🔒 **Privacy First** — no ID data stored, no tracking, no selling family data
+---
 
-## 🚀 Live Demo
-Coming soon — deployed on Vercel
+## The five screens
 
-## 🛣️ Roadmap
-- ✅ **MVP** — Core controls & reward system
-- 🔜 **Q1 2027** — Usage reports & weekly summaries
-- 🚀 **Q2 2027** — Wellbeing insights platform
-- 📱 **Q4 2027** — iOS + Android mobile apps
-- 🌍 **2028** — Full platform launch + community features
+| Route | What it does |
+| --- | --- |
+| `/` | **Dashboard** — screen time today, tasks & rewards, bedtime mode, `Manage limits` |
+| `/children` | **Children** — avatars, limits, time used today; add / edit / remove |
+| `/tasks` | **Tasks & rewards** — parent approvals, child to-do → pending → approved loop |
+| `/time-rules` | **Time rules** — per-child daily limit slider, bedtime schedule, weekends |
+| `/settings` | **Settings** — account, change password, help & about, log out |
 
-## 🤝 Full Vision
-This MVP is our solid foundation. Our original competition-winning concept — the complete family wellbeing ecosystem — is being built on top of this. Nothing was discarded — everything is built in phases.
+Bottom navigation is exactly four icons: **Dashboard · Children · Tasks · Settings**.
+
+The child experience lives inside the Tasks page as a **Parent view / Child view**
+switch, so the app keeps its four-item navigation.
+
+## What works end to end
+
+- Create a task → switch to Child view → **mark it done** → parent **approves** →
+  earned time updates on the dashboard, the child hero and the parent totals.
+- Add a child, edit their name/age/limit, remove them (tasks and rules go too).
+- Sliders save daily limits (30m → 8h), weekend overrides, and bedtime schedules
+  with a `✓ Rules updated` confirmation.
+- Everything persists in `localStorage`; a new day resets usage automatically.
+
+## Design
+
+- Warm cream `#F8F5F0`, navy `#0A2342`, gold `#D4A056`, sky `#3B7CB8`
+- Inter (self-hosted variable font, no network dependency)
+- Shield + eagle mark, soft rounded cards, generous spacing, minimal copy
+- Mobile-first: thumb-reachable bottom bar, 44px+ targets, safe-area aware
+- No charts, graphs, wellbeing scores, social or chat — on purpose
+
+## Tech
+
+- Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4
+- Client-side state with `localStorage` — no account, no tracking, no backend
+- Static export (`output: "export"`) → deploys to any host instantly
+
+## Run locally
+
+```bash
+npm install
+npm run dev      # http://localhost:3000
+npm run build    # static export into ./out
+```
+
+## Project layout
+
+```
+app/            pages (dashboard, children, tasks, time-rules, settings)
+components/     AppShell + nav, Logo, UI primitives, form controls
+lib/            types, formatting helpers, seed household, store (context)
+```
+
+## Privacy
+
+No ID data is stored, nothing is tracked and family data is never sold. For this
+MVP the household lives only in the browser it was created in.
 
 **Ember — Safe, strong and secure.**
