@@ -6,7 +6,7 @@ A focused, minimal parental controls app that replaces screen time battles with
 motivation. Children earn screen time by completing real-world tasks — homework,
 chores, offline activities — with clear limits and a calm bedtime rule.
 
-**Live:** [ember-mvp.vercel.app](https://ember-mvp.vercel.app)
+**Live:** [ember-mvp-nine.vercel.app](https://ember-mvp-nine.vercel.app)
 
 ---
 
@@ -46,14 +46,14 @@ switch, so the app keeps its four-item navigation.
 
 - Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4
 - Client-side state with `localStorage` — no account, no tracking, no backend
-- Static export (`output: "export"`) → deploys to any host instantly
+- Every route prerendered at build time (static, no server needed)
 
 ## Run locally
 
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm run build    # static export into ./out
+npm run build    # production build, all routes prerendered
 ```
 
 ## Project layout
