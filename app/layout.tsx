@@ -14,7 +14,14 @@ export const metadata: Metadata = {
   applicationName: "Ember",
   appleWebApp: { title: "Ember", statusBarStyle: "default" },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    // served from /public: byte-identical everywhere, and readable by every
+    // crawler (PNG fallbacks for browsers and iOS that ignore SVG favicons)
+    icon: [
+      { url: "/favicon.svg", type: "image/svg+xml" },
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+    ],
+    shortcut: "/favicon.svg",
+    apple: [{ url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" }],
   },
 };
 
